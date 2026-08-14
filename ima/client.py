@@ -1,0 +1,49 @@
+"""IMA OpenAPI HTTP client.
+
+All requests go exclusively to the official IMA API (https://ima.qq.com).
+Credentials are read from environment variables and only ever sent as HTTP
+headers to ima.qq.com. Nothing is logged or persisted.
+"""
+
+from __future__ import annotations
+
+import os
+
+import httpx
+
+BASE_URL = "https://ima.qq.com"
+
+
+def auth_headers() -> dict[str, str]:
+    client_id = os.environ.get("IMA_OPENAPI_CLIENTID", "").strip()
+    api_key = os.environ.get("IMA_OPENAPI_APIKEY", "").strip()
+    if not client_id or not api_key:
+        raise RuntimeError(
+            "缺少 IMA 凭证：请配置环境变量 IMA_OPENAPI_CLIENTID 和 "
+            "IMA_OPENAPI_APIKEY（在 https://ima.qq.com/agent-interface 获取）"
+        )
+    return {
+        "ima-openapi-clientid": client_id,
+        "ima-openapi-apikey": api_key,
+        "Content-Type": "application/json",
+    }
+
+
+def ima_post(path: str, body: dict) -> dict:
+    """POST a JSON body to the IMA API and return the ``data`` field.
+
+    Raises ``RuntimeError`` with the server ``errmsg`` when ``retcode`` is
+    non-zero.
+    """
+    url = f"{BASE_URL}/{path.lstrip('/')}"
+    with httpx.Client(timeout=60) as client:
+        resp = client.post(url, json=body, headers=auth_headers())
+    try:
+        payload = resp.json()
+    except ValueError:
+        resp.raise_for_status()
+        raise RuntimeError(f"IMA API 返回非 JSON 响应 (HTTP {resp.status_code})")
+    if isinstance(payload, dict) and payload.get("retcode") != 0:
+        errmsg = payload.get("errmsg", "未知错误")
+        raise RuntimeError(f"IMA API 错误 (retcode={payload.get('retcode')}): {errmsg}")
+    return payload.get("data", payload) if isinstance(payload, dict) else payload
