@@ -166,10 +166,10 @@ def import_urls(
         raise ValueError("urls 数量必须在 1-10 之间")
     body: dict = {
         "knowledge_base_id": knowledge_base_id,
-        # import_urls 要求 folder_id 必填，根目录用 knowledge_base_id
-        "folder_id": folder_id or knowledge_base_id,
         "urls": urls,
     }
+    if folder_id:
+        body["folder_id"] = folder_id
     return ima_post("openapi/wiki/v1/import_urls", body)
 
 

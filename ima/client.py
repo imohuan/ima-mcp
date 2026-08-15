@@ -43,7 +43,11 @@ def ima_post(path: str, body: dict) -> dict:
     except ValueError:
         resp.raise_for_status()
         raise RuntimeError(f"IMA API 返回非 JSON 响应 (HTTP {resp.status_code})")
-    if isinstance(payload, dict) and payload.get("retcode") != 0:
-        errmsg = payload.get("errmsg", "未知错误")
-        raise RuntimeError(f"IMA API 错误 (retcode={payload.get('retcode')}): {errmsg}")
-    return payload.get("data", payload) if isinstance(payload, dict) else payload
+    # 实际响应封装为 {code, msg, data}（旧文档写 retcode/errmsg，做兼容）
+    if isinstance(payload, dict):
+        code = payload.get("code", payload.get("retcode"))
+        if code not in (None, 0):
+            msg = payload.get("msg") or payload.get("errmsg") or "未知错误"
+            raise RuntimeError(f"IMA API 错误 (code={code}): {msg}")
+        return payload.get("data", payload)
+    return payload
