@@ -32,8 +32,8 @@ def auth_headers() -> dict[str, str]:
 def ima_post(path: str, body: dict) -> dict:
     """POST a JSON body to the IMA API and return the ``data`` field.
 
-    Raises ``RuntimeError`` with the server ``errmsg`` when ``retcode`` is
-    non-zero.
+    Raises ``RuntimeError`` with the server ``msg`` when ``code`` is non-zero
+    (legacy ``retcode``/``errmsg`` fields are also tolerated).
     """
     url = f"{BASE_URL}/{path.lstrip('/')}"
     with httpx.Client(timeout=60) as client:
